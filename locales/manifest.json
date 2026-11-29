@@ -1,0 +1,22 @@
+{
+  "fallback": "en",
+  "supported": ["cs", "de", "en", "es", "fr", "ja", "kk", "nl", "pl", "pt", "ru", "sv", "uk", "zh-CN"],
+  "languages": [
+    { "code": "cs", "name": "Czech", "native": "Čeština", "flag": "🇨🇿", "file": "cs.json" },
+    { "code": "de", "name": "German", "native": "Deutsch", "flag": "🇩🇪", "file": "de.json" },
+    { "code": "en", "name": "English", "native": "English", "flag": "🇬🇧", "file": "en.json" },
+    { "code": "es", "name": "Spanish", "native": "Español", "flag": "🇪🇸", "file": "es.json" },
+    { "code": "fr", "name": "French", "native": "Français", "flag": "🇫🇷", "file": "fr.json" },
+    { "code": "ja", "name": "Japanese", "native": "日本語", "flag": "🇯🇵", "file": "ja.json" },
+    { "code": "kk", "name": "Kazakh", "native": "Қазақша", "flag": "🇰🇿", "file": "kk.json" },
+    { "code": "nl", "name": "Dutch", "native": "Nederlands", "flag": "🇳🇱", "file": "nl.json" },
+    { "code": "pl", "name": "Polish", "native": "Polski", "flag": "🇵🇱", "file": "pl.json" },
+    { "code": "pt", "name": "Portuguese", "native": "Português", "flag": "🇵🇹", "file": "pt.json" },
+    { "code": "ru", "name": "Russian", "native": "Русский", "flag": "🇷🇺", "file": "ru.json" },
+    { "code": "sv", "name": "Swedish", "native": "Svenska", "flag": "🇸🇪", "file": "sv.json" },
+    { "code": "uk", "name": "Ukrainian", "native": "Українська", "flag": "🇺🇦", "file": "uk.json" },
+    { "code": "zh-CN", "name": "Chinese (Simplified)", "native": "中文", "flag": "🇨🇳", "file": "zh-CN.json" }
+  ],
+  "keyCount": 82,
+  "note": "Add a new language by copying en.json, translating values, registering the code in assets/js/i18n.js (SUPPORTED + LANGUAGES), adding an <option> in index.html, and appending an entry here. See locales/README.md."
+}
