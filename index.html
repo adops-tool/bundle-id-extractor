@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Extract Google Play bundle IDs and App Store App IDs from HTML locally in your browser." />
+  <meta name="theme-color" content="#f4f5f7" />
+  <title>Bundle IDs Parser</title>
+  <script>
+    try {
+      var t = localStorage.getItem('bundle-crawler:theme');
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="./assets/css/tokens.css" />
+  <link rel="stylesheet" href="./assets/css/base.css" />
+  <link rel="stylesheet" href="./assets/css/components.css" />
+  <script type="module" src="./assets/js/app.js"></script>
+</head>
+<body>
+  <h1 class="sr-only" data-i18n="page.title">Bundle IDs Parser</h1>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-group">
+        <button class="btn btn-primary" id="btnParse" type="button" data-i18n="actions.parse" data-i18n-title="actions.parseTitle" title="Extract IDs (Ctrl/Cmd + Enter)">Extract</button>
+        <button class="btn" id="btnDetect" type="button" data-i18n="actions.detect" data-i18n-title="actions.detectTitle" title="Detect store sources in HTML">Detect</button>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="sample-group">
+          <span class="sample-label" data-i18n="samples.label">Sample:</span>
+          <button class="btn btn-ghost" id="btnSampleGP" type="button" data-i18n="samples.gp" data-i18n-title="samples.gpTitle" title="Load Google Play sample HTML">GP</button>
+          <button class="btn btn-ghost" id="btnSampleAS" type="button" data-i18n="samples.as" data-i18n-title="samples.asTitle" title="Load App Store sample HTML">iOS</button>
+        </div>
+      </div>
+
+      <div class="topbar-group topbar-right">
+        <label class="check-control" for="autoParse" data-i18n-title="actions.autoParseTitle" title="Extract automatically while typing">
+          <input id="autoParse" type="checkbox" checked />
+          <span data-i18n="actions.autoParse">Auto</span>
+        </label>
+
+        <span class="divider" aria-hidden="true"></span>
+
+        <label class="select-control" for="exportFormat">
+          <span class="select-label" data-i18n="export.label">Format</span>
+          <select id="exportFormat" name="exportFormat" data-i18n-aria-label="export.aria" aria-label="Export format">
+            <option value="txt">TXT</option>
+            <option value="csv">CSV</option>
+            <option value="json">JSON</option>
+          </select>
+        </label>
+
+        <label class="select-control" for="langSelect">
+          <span class="sr-only" data-i18n="lang.label">Language</span>
+          <select id="langSelect" name="langSelect" data-i18n-aria-label="lang.label" aria-label="Language">
+            <option value="en">EN</option>
+            <option value="ru">RU</option>
+            <option value="uk">UK</option>
+          </select>
+        </label>
+
+        <button class="btn btn-icon" id="themeToggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Switch to dark theme">
+          <span id="themeIcon" aria-hidden="true">☾</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workbench" id="main">
+      <!-- Pane 1: HTML Source -->
+      <section class="pane pane-input" aria-labelledby="inputTitle">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <label class="pane-title" id="inputTitle" for="htmlPaste" data-i18n="input.heading">HTML</label>
+            <span class="pane-meta mono" id="charCount">0 chars</span>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-sm" id="btnPaste" type="button" data-i18n="actions.paste" data-i18n-title="actions.pasteTitle" title="Paste HTML from clipboard">Paste</button>
+            <button class="btn btn-sm" id="btnUpload" type="button" data-i18n="actions.upload" data-i18n-title="actions.uploadTitle" title="Load local .html, .htm, or .txt file">File</button>
+            <input id="fileInput" type="file" accept=".html,.htm,.txt,text/html,text/plain" hidden />
+            <button class="btn btn-sm btn-ghost btn-clear" id="btnClear" type="button" data-i18n="actions.clear" data-i18n-title="actions.clearTitle" title="Clear HTML input and results">Clear</button>
+          </div>
+        </div>
+
+        <div class="pane-body dropzone" id="dropzone">
+          <textarea
+            id="htmlPaste"
+            name="htmlPaste"
+            class="code-input mono"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            data-i18n-placeholder="input.placeholder"
+            placeholder="Paste store page HTML or drop a .html / .htm / .txt file here…"
+          ></textarea>
+          <div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+            <span data-i18n="input.dropHint">Drop HTML file to load</span>
+          </div>
+        </div>
+
+        <div class="pane-foot">
+          <span class="pane-meta" data-i18n="input.footerHint">Drop .html, .htm, .txt (max 10 MB)</span>
+          <span class="kbd-hint" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+        </div>
+      </section>
+
+      <!-- Pane 2: Google Play -->
+      <section class="pane pane-result" aria-labelledby="gpHeading">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span class="store-dot store-dot-gp" aria-hidden="true"></span>
+            <h2 class="pane-title" id="gpHeading" data-i18n="results.gpTitle">Google Play</h2>
+            <span class="count-pill mono" id="gpCount">0</span>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-sm" id="gpCopy" type="button" data-i18n="results.copy" data-i18n-title="results.copyGpTitle" title="Copy visible Google Play bundle IDs">Copy</button>
+            <button class="btn btn-sm" id="gpDownload" type="button" data-i18n="results.download" data-i18n-title="results.downloadGpTitle" title="Save visible Google Play bundle IDs">Save</button>
+          </div>
+        </div>
+
+        <div class="pane-tools">
+          <input
+            id="gpFilter"
+            class="filter-input"
+            type="search"
+            autocomplete="off"
+            data-i18n-placeholder="results.filterPlaceholder"
+            data-i18n-aria-label="results.filterGpAria"
+            placeholder="Filter…"
+            aria-label="Filter Google Play bundle IDs"
+          />
+          <select id="gpSort" class="sort-select" data-i18n-aria-label="sort.label" aria-label="Sort">
+            <option value="found" data-i18n="sort.found">As found</option>
+            <option value="az" data-i18n="sort.az">A–Z</option>
+            <option value="za" data-i18n="sort.za">Z–A</option>
+          </select>
+        </div>
+
+        <div class="pane-body pane-output" aria-label="Google Play bundle IDs">
+          <p class="empty-msg" id="gpEmpty" data-i18n="results.emptyIdleGp">Package names (com.example.app) appear here.</p>
+          <pre class="id-list mono" id="gpOut" tabindex="0" hidden></pre>
+        </div>
+
+        <div class="pane-foot">
+          <span class="pane-meta mono" id="gpMeta">—</span>
+        </div>
+      </section>
+
+      <!-- Pane 3: App Store -->
+      <section class="pane pane-result" aria-labelledby="asHeading">
+        <div class="pane-head">
+          <div class="pane-head-left">
+            <span class="store-dot store-dot-as" aria-hidden="true"></span>
+            <h2 class="pane-title" id="asHeading" data-i18n="results.asTitle">App Store</h2>
+            <span class="count-pill mono" id="asCount">0</span>
+          </div>
+          <div class="pane-actions">
+            <button class="btn btn-sm" id="asCopy" type="button" data-i18n="results.copy" data-i18n-title="results.copyAsTitle" title="Copy visible App Store App IDs">Copy</button>
+            <button class="btn btn-sm" id="asDownload" type="button" data-i18n="results.download" data-i18n-title="results.downloadAsTitle" title="Save visible App Store App IDs">Save</button>
+          </div>
+        </div>
+
+        <div class="pane-tools">
+          <input
+            id="asFilter"
+            class="filter-input"
+            type="search"
+            autocomplete="off"
+            data-i18n-placeholder="results.filterPlaceholder"
+            data-i18n-aria-label="results.filterAsAria"
+            placeholder="Filter…"
+            aria-label="Filter App Store App IDs"
+          />
+          <select id="asSort" class="sort-select" data-i18n-aria-label="sort.label" aria-label="Sort">
+            <option value="found" data-i18n="sort.found">As found</option>
+            <option value="az" data-i18n="sort.az">A–Z</option>
+            <option value="za" data-i18n="sort.za">Z–A</option>
+          </select>
+        </div>
+
+        <div class="pane-body pane-output" aria-label="App Store App IDs">
+          <p class="empty-msg" id="asEmpty" data-i18n="results.emptyIdleAs">Numeric App IDs (123456789) appear here.</p>
+          <pre class="id-list mono" id="asOut" tabindex="0" hidden></pre>
+        </div>
+
+        <div class="pane-foot">
+          <span class="pane-meta mono" id="asMeta">—</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div class="status-left">
+        <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+        <p class="status-text" id="status" role="status" aria-live="polite" aria-atomic="true" data-i18n="status.ready">Ready. Paste HTML or drop a file.</p>
+      </div>
+      <div class="status-right">
+        <span class="status-local" data-i18n="footer.local">Local only</span>
+        <span class="status-sep" aria-hidden="true">·</span>
+        <button class="notes-toggle" id="btnNotes" type="button" aria-expanded="false" aria-controls="notesDrawer">
+          <span data-i18n="footer.notes">Notes</span>
+          <span class="caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
+    </footer>
+
+    <aside class="notes-drawer" id="notesDrawer" hidden>
+      <div class="note-item">
+        <strong data-i18n="notes.patternsTitle">Supported URL patterns</strong>
+        <p data-i18n="notes.patternsBody">Google Play: /store/apps/details?id=… · App Store: /app/…/id123…, apps/itunes.apple.com, itms-apps://</p>
+      </div>
+      <div class="note-item">
+        <strong data-i18n="notes.iosTitle">Why numeric App Store IDs?</strong>
+        <p data-i18n="notes.iosBody">Public App Store HTML exposes only the numeric App ID, never the iOS bundle ID (com.example.app).</p>
+      </div>
+      <div class="note-item">
+        <strong data-i18n="notes.tipsTitle">Tips &amp; privacy</strong>
+        <p data-i18n="notes.tipsBody">Scroll Google Play pages to the bottom before copying HTML (lazy loading). Everything runs locally in this tab.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+  <noscript><p class="noscript-bar">JavaScript is required to extract IDs.</p></noscript>
+</body>
+</html>
