@@ -1,6 +1,55 @@
-const SUPPORTED = ['en', 'ru', 'uk'];
-const FALLBACK = 'en';
-const STORAGE_KEY = 'bundle-crawler:lang';
+/**
+ * i18n — locale loading and translation.
+ *
+ * All UI strings live as JSON bundles in `locales/` (see `locales/README.md`).
+ * This module handles:
+ *  - resolving a requested language code to a supported one (including `zh-CN` / region fallbacks),
+ *  - lazy `fetch` with in-memory cache,
+ *  - persistence via `localStorage`,
+ *  - browser language auto-detection,
+ *  - `t()` interpolation and `applyI18n()` DOM hydration.
+ */
+
+// Supported locale codes — must match files in `locales/*.json`.
+// Keep `en` as FALLBACK; order here defines the default sort for UI selectors.
+export const SUPPORTED = [
+  'cs',
+  'de',
+  'en',
+  'es',
+  'fr',
+  'ja',
+  'kk',
+  'nl',
+  'pl',
+  'pt',
+  'ru',
+  'sv',
+  'uk',
+  'zh-CN',
+];
+
+export const FALLBACK = 'en';
+export const STORAGE_KEY = 'bundle-crawler:lang';
+
+// Human-readable metadata for each locale. Used to build language selectors
+// and for documentation. `native` is the self-name shown in the UI.
+export const LANGUAGES = {
+  'cs': { name: 'Czech', native: 'Čeština', flag: '🇨🇿' },
+  'de': { name: 'German', native: 'Deutsch', flag: '🇩🇪' },
+  'en': { name: 'English', native: 'English', flag: '🇬🇧' },
+  'es': { name: 'Spanish', native: 'Español', flag: '🇪🇸' },
+  'fr': { name: 'French', native: 'Français', flag: '🇫🇷' },
+  'ja': { name: 'Japanese', native: '日本語', flag: '🇯🇵' },
+  'kk': { name: 'Kazakh', native: 'Қазақша', flag: '🇰🇿' },
+  'nl': { name: 'Dutch', native: 'Nederlands', flag: '🇳🇱' },
+  'pl': { name: 'Polish', native: 'Polski', flag: '🇵🇱' },
+  'pt': { name: 'Portuguese', native: 'Português', flag: '🇵🇹' },
+  'ru': { name: 'Russian', native: 'Русский', flag: '🇷🇺' },
+  'sv': { name: 'Swedish', native: 'Svenska', flag: '🇸🇪' },
+  'uk': { name: 'Ukrainian', native: 'Українська', flag: '🇺🇦' },
+  'zh-CN': { name: 'Chinese (Simplified)', native: '中文', flag: '🇨🇳' },
+};
 
 // Built-in English fallback so the UI never displays raw keys if locale fetch fails.
 const BUILTIN_EN = {
@@ -97,13 +146,77 @@ export function getLang() {
   return currentLang;
 }
 
+export function getSupportedLanguages() {
+  return [...SUPPORTED];
+}
+
+export function getLanguageMeta(code) {
+  return LANGUAGES[code] || null;
+}
+
+/**
+ * Normalize a language tag (e.g. "en-US" -> "en", "zh-CN" -> "zh-CN", "PT_br" -> "pt").
+ * Handles region codes, underscores, and case differences.
+ */
+export function normalizeLang(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  const cleaned = raw.trim().replace('_', '-');
+  // Exact match first (important for zh-CN)
+  if (SUPPORTED.includes(cleaned)) return cleaned;
+  const lower = cleaned.toLowerCase();
+  const exactLower = SUPPORTED.find((c) => c.toLowerCase() === lower);
+  if (exactLower) return exactLower;
+  // Fallback to base language (e.g. "en-US" -> "en", "pt-BR" -> "pt")
+  const base = lower.split('-')[0];
+  const baseMatch = SUPPORTED.find((c) => c.toLowerCase() === base);
+  if (baseMatch) return baseMatch;
+  return '';
+}
+
+/**
+ * Resolve any input to a supported language code, or FALLBACK.
+ */
+export function resolveLang(input) {
+  const normalized = normalizeLang(input);
+  if (normalized && SUPPORTED.includes(normalized)) return normalized;
+  return FALLBACK;
+}
+
+function detectNavigatorLang() {
+  try {
+    const langs = [];
+    if (Array.isArray(navigator.languages)) langs.push(...navigator.languages);
+    if (navigator.language) langs.push(navigator.language);
+    for (const l of langs) {
+      const resolved = normalizeLang(l);
+      if (resolved && SUPPORTED.includes(resolved)) return resolved;
+    }
+    // Try base language fallback for navigator langs
+    for (const l of langs) {
+      const base = String(l).split(/[-_]/)[0].toLowerCase();
+      const match = SUPPORTED.find((c) => c.toLowerCase() === base);
+      if (match) return match;
+    }
+  } catch {
+    // Ignore.
+  }
+  return '';
+}
+
 function detectInitialLang() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && SUPPORTED.includes(saved)) return saved;
+    // Also handle legacy saved values that need normalization (e.g. "zh_cn")
+    if (saved) {
+      const normalized = normalizeLang(saved);
+      if (normalized && SUPPORTED.includes(normalized)) return normalized;
+    }
   } catch {
-    // Storage unavailable; fall back to default.
+    // Storage unavailable; fall back to navigator/default.
   }
+  const nav = detectNavigatorLang();
+  if (nav) return nav;
   return FALLBACK;
 }
 
@@ -117,13 +230,13 @@ async function fetchDict(lang) {
 }
 
 export async function loadLocale(lang) {
-  if (!SUPPORTED.includes(lang)) lang = FALLBACK;
+  const resolved = resolveLang(lang);
   try {
-    dict = await fetchDict(lang);
+    dict = await fetchDict(resolved);
   } catch {
     dict = BUILTIN_EN;
   }
-  if (lang !== FALLBACK) {
+  if (resolved !== FALLBACK) {
     try {
       fallbackDict = await fetchDict(FALLBACK);
     } catch {
@@ -132,7 +245,7 @@ export async function loadLocale(lang) {
   } else {
     fallbackDict = dict;
   }
-  currentLang = lang;
+  currentLang = resolved;
   return dict;
 }
 

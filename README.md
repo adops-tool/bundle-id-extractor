@@ -12,7 +12,7 @@
 [![Tests](https://img.shields.io/badge/tests-8%2F8%20passing-brightgreen?style=for-the-badge)](#testing)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-success?style=for-the-badge)](#tech-stack--architecture)
 [![Build Step](https://img.shields.io/badge/build_step-none-informational?style=for-the-badge)](#key-design-decisions)
-[![Locales](https://img.shields.io/badge/i18n-en%20%7C%20ru%20%7C%20uk-orange?style=for-the-badge)](#features)
+[![Locales](https://img.shields.io/badge/i18n-14%20languages-orange?style=for-the-badge)](#features)
 [![Runtime](https://img.shields.io/badge/runtime-any%20modern%20browser-purple?style=for-the-badge)](#prerequisites)
 
 </div>
@@ -79,7 +79,7 @@ A single-page, dependency-free tool for **app inventory and ad-ops reconnaissanc
 | **Auto-parse mode** | 400 ms debounced re-parse on every keystroke; toggleable checkbox for large documents where parsing on input is undesirable. |
 | **Keyboard-first operation** | `Ctrl+Enter` / `Cmd+Enter` triggers a parse from inside the textarea. |
 | **Heuristic quality warnings** | Warns when Google Play looks lazily loaded (≤ 15 unique IDs) and when no store signature is detected at all. |
-| **Tri-lingual UI** | English (default), Russian, and Ukrainian, with lazy `fetch` of locale bundles, in-memory caching, and a three-tier fallback chain. |
+| **14-language UI** | English (default), Deutsch, Français, Español, Português, 日本語, 中文, Русский, Українська, Қазақша, Nederlands, Polski, Čeština, Svenska — with lazy `fetch` of locale bundles, in-memory caching, browser-language auto-detection and a three-tier fallback chain. All translations live in the dedicated `locales/` folder. |
 | **Theming** | Light/dark tokens driven by `data-theme`, seeded from `prefers-color-scheme`, overridable and persisted. |
 | **Accessibility baseline** | Real `<label>` elements, `role="status"` + `aria-live="polite"` regions, localized `aria-label`s, visible focus rings, and a `<noscript>` guard. |
 | **Zero-dependency architecture** | Plain ES modules, no bundler, no framework, no `package.json`, no `node_modules`; the test runner is Node's built-in `node:test`. |
@@ -97,7 +97,7 @@ A single-page, dependency-free tool for **app inventory and ad-ops reconnaissanc
 | Markup | HTML5 | `index.html`, semantic landmarks (`header`/`main`/`footer`/`section`) |
 | Styling | Hand-written CSS with custom-property design tokens | 3 files, no preprocessor, no utility framework |
 | Application logic | Vanilla JavaScript, native **ES Modules** (`type="module"`) | Evergreen browsers |
-| i18n | JSON locale bundles loaded via `fetch` | `locales/{en,ru,uk}.json` |
+| i18n | JSON locale bundles loaded via `fetch` | `locales/*.json` — 14 languages, see [`locales/README.md`](locales/README.md) and [`locales/manifest.json`](locales/manifest.json) |
 | Persistence | `localStorage` (guarded in `try/catch`) | 2 keys, see [Persisted State](#persisted-state) |
 | Test runner | Node.js built-in `node:test` + `node:assert/strict` | Node.js **≥ 18** (stable runner in 20 LTS) |
 | Build system | **None** | No transpile, no minify, no hashing |
@@ -127,10 +127,23 @@ Google-Play-bundle-IDs/
 │       ├── ui.js                 # Rendering, result state, filter/sort projection, theme, toasts
 │       ├── utils.js              # $, uniqPreserveOrder, debounce, filterIds, sortIds, formatExport, clipboard, download
 │       └── samples.js            # Static demo HTML for the two "sample" buttons
-├── locales/
-│   ├── en.json                   # Source of truth for every UI string
-│   ├── ru.json                   # Russian
-│   └── uk.json                   # Ukrainian
+├── locales/                      # Dedicated i18n folder — one JSON per language
+│   ├── manifest.json             # Registry of supported languages & metadata
+│   ├── README.md                 # How to add a new language (flat key contract)
+│   ├── en.json                   # English — fallback & source of truth (82 keys)
+│   ├── de.json                   # Deutsch
+│   ├── fr.json                   # Français
+│   ├── es.json                   # Español
+│   ├── pt.json                   # Português
+│   ├── ja.json                   # 日本語
+│   ├── zh-CN.json                # 中文（简体）
+│   ├── ru.json                   # Русский
+│   ├── uk.json                   # Українська
+│   ├── kk.json                   # Қазақша
+│   ├── nl.json                   # Nederlands
+│   ├── pl.json                   # Polski
+│   ├── cs.json                   # Čeština
+│   └── sv.json                   # Svenska
 └── tests/
     └── parser.test.mjs           # 8 node:test cases — extraction, dedupe, detection, edge cases
 ```
@@ -640,7 +653,7 @@ Caveat: the module's regexes expect *markup*, so feed the worker `outerHTML` fro
 ### Custom Locales
 
 <details>
-<summary><strong>Add a fourth language in three edits</strong></summary>
+<summary><strong>Add a new language in three edits (all translations live in the dedicated `locales/` folder)</strong></summary>
 
 <br />
 
@@ -654,9 +667,9 @@ Caveat: the module's regexes expect *markup*, so feed the worker `outerHTML` fro
 
    ```js
    // before
-   const SUPPORTED = ['ru', 'en', 'uk'];
-   // after
-   const SUPPORTED = ['ru', 'en', 'uk', 'de'];
+   const SUPPORTED = ['cs', 'de', 'en', 'es', 'fr', 'ja', 'kk', 'nl', 'pl', 'pt', 'ru', 'sv', 'uk', 'zh-CN'];
+   // after — add Italian e.g.
+   const SUPPORTED = ['cs', 'de', 'en', 'es', 'fr', 'it', 'ja', 'kk', 'nl', 'pl', 'pt', 'ru', 'sv', 'uk', 'zh-CN'];
    ```
 
 3. Add the option to the selector in `index.html`:
@@ -715,7 +728,7 @@ The app exposes no compile-time configuration file. Behavior is controlled by **
 | `MAX_FILE_BYTES` | `assets/js/app.js` | `10 * 1024 * 1024` (10 MB) | Rejects larger files on upload/drop with `status.fileTooLarge` |
 | Debounce interval | `assets/js/app.js` (`debounce(..., 400)`) | `400` ms | Idle delay before auto-parse fires |
 | Low-result threshold | `assets/js/app.js` (`gp.uniq.length <= 15`) | `15` | Triggers the lazy-load warning |
-| `SUPPORTED` | `assets/js/i18n.js` | `['ru', 'en', 'uk']` | Allowlist of locale codes; anything else falls back to `en` |
+| `SUPPORTED` | `assets/js/i18n.js` | `['cs','de','en','es','fr','ja','kk','nl','pl','pt','ru','sv','uk','zh-CN']` (14) | Allow-list of locale codes; anything else falls back to `en` via `resolveLang()`/`normalizeLang()` |
 | `FALLBACK` | `assets/js/i18n.js` | `'en'` | Secondary resolution tier for missing keys |
 | Toast duration | `assets/js/ui.js` (`showToast`) | `2600` ms | Auto-hide delay for the toast |
 | `--radius`, `--accent`, … | `assets/css/tokens.css` | see file | Design tokens; overriding `:root` is the supported theming hook |
@@ -750,7 +763,7 @@ The app exposes no compile-time configuration file. Behavior is controlled by **
 
 | Storage key | Written by | Values | Fallback when unavailable |
 | --- | --- | --- | --- |
-| `bundle-crawler:lang` | `i18n.js` (`setLang`, `initI18n`) | `en` \| `ru` \| `uk` | English; choice simply not remembered |
+| `bundle-crawler:lang` | `i18n.js` (`setLang`, `initI18n`) | `cs` \| `de` \| `en` \| `es` \| `fr` \| `ja` \| `kk` \| `nl` \| `pl` \| `pt` \| `ru` \| `sv` \| `uk` \| `zh-CN` | English; choice simply not remembered; legacy values are normalized via `normalizeLang()` |
 | `bundle-crawler:theme` | `ui.js` (`toggleTheme`) | `light` \| `dark` | `matchMedia('(prefers-color-scheme: dark)')` |
 
 ```js
